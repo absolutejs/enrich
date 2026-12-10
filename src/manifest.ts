@@ -1,5 +1,5 @@
 import { defineManifest, toolFactory } from "@absolutejs/manifest";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import { findEmail, type FindEmailOptions } from "./findEmail";
 import { verifyEmail, type VerifyOptions } from "./verify";
 
