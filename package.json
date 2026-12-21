@@ -50,7 +50,7 @@
     "prepublishOnly": "bun run check:package"
   },
   "types": "./dist/index.d.ts",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "files": [
     "CHANGELOG.md",
     "LICENSE",
