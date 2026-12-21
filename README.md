@@ -100,3 +100,29 @@ backend and your frontend bundle:
   list (an LLM's "notable links", a scraped profile) into canonical per-platform
   URL fields, matching the declared platform first and the URL host second.
 - **`socialHandle(url, hosts)`** — extract a clean handle from a profile URL.
+
+## Health checks
+
+`@absolutejs/enrich/health` gives checks for `@absolutejs/health` (an
+optional peer):
+
+```ts
+import { createEnrichHealthChecks } from "@absolutejs/enrich/health";
+
+createEnrichHealthChecks();
+```
+
+| Check             | Fails when                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `enrich_dns`      | DNS keeps failing to answer MX and address lookups.                                                                     |
+| `enrich_smtp`     | SMTP probes keep failing to reach mail servers (port 25 blocked, timeouts) or servers keep refusing our sender (degraded). |
+| `enrich_verifier` | The verifier `findEmail` calls keeps throwing.                                                                          |
+
+Answers are never failures: no such domain, a rejected mailbox or a verifier
+saying "undeliverable" are lookups working.
+
+DNS that can't answer (a timeout, SERVFAIL) makes `verifyEmail` return
+`unknown` with reason `dns lookup failed`, and makes `mxHostsFor` and
+`findEmail` throw `DnsLookupError`, rather than reporting "no MX". A domain
+with no MX but an address takes mail at that address (RFC 5321 §5.1), and a
+4xx answer to RCPT (greylisting) is `unknown`, not `undeliverable`.

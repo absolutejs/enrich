@@ -9,6 +9,7 @@ import {
   type TemplatedCandidate,
 } from "./patterns";
 import type { EmailVerifier } from "./verifier";
+import { recordEnrichCall } from "./healthLog";
 
 const MAX_CANDIDATES = 6; // cap probes — be polite + economical with the verifier
 const CONFIDENCE_SMTP_OK = 95;
@@ -45,8 +46,9 @@ const bareDomain = (value: string) => {
   const trimmed = value.trim().toLowerCase().replace(/^@/, "");
   if (!/^https?:\/\//.test(trimmed) && !trimmed.includes("/")) return trimmed;
   try {
-    return new URL(/^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`)
-      .hostname.replace(/^www\./, "");
+    return new URL(
+      /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`,
+    ).hostname.replace(/^www\./, "");
   } catch {
     return trimmed;
   }
@@ -71,7 +73,8 @@ export const findEmail = async (
   if (options.knownPattern) {
     const email = applyTemplate(options.knownPattern, name, domain);
     if (email) {
-      if (!options.verifier) {
+      const knownVerifier = options.verifier;
+      if (!knownVerifier) {
         return {
           catchAll: false,
           confidence: CONFIDENCE_KNOWN_PATTERN,
@@ -80,7 +83,9 @@ export const findEmail = async (
           template: options.knownPattern,
         };
       }
-      const verdict = await options.verifier(email);
+      const verdict = await recordEnrichCall("verifier", "verifier", () =>
+        knownVerifier(email),
+      );
 
       return {
         catchAll: verdict.catchAll ?? false,
@@ -121,7 +126,9 @@ export const findEmail = async (
   ): Promise<FindEmailResult | null> => {
     const [head, ...rest] = remaining;
     if (!head) return null;
-    const verdict = await verifier(head.email);
+    const verdict = await recordEnrichCall("verifier", "verifier", () =>
+      verifier(head.email),
+    );
     if (verdict.catchAll) {
       return {
         catchAll: true,

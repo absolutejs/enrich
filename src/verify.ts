@@ -1,5 +1,5 @@
 import { isDisposableDomain, isFreeProvider, isRoleLocalpart } from "./classify";
-import { mxHostsFor, randomLocalpart } from "./dns";
+import { DnsLookupError, mxHostsFor, randomLocalpart } from "./dns";
 import { probeMailbox, type SmtpProbeOptions } from "./smtp";
 
 const SMTP_ACCEPTED = 250;
@@ -65,7 +65,14 @@ export const verifyEmail = async (
     return { ...classified, confidence: 0, reason: "disposable domain", status: "undeliverable" };
   }
 
-  const mxHosts = await mxHostsFor(domain);
+  let mxHosts: string[];
+  try {
+    mxHosts = await mxHostsFor(domain);
+  } catch (error) {
+    if (!(error instanceof DnsLookupError)) throw error;
+    // DNS couldn't answer: unknown, never a false "undeliverable".
+    return { ...classified, confidence: 0, reason: "dns lookup failed", status: "unknown" };
+  }
   const [primaryMx] = mxHosts;
   if (!primaryMx) {
     return { ...classified, confidence: 0, reason: "no MX records", status: "undeliverable" };
@@ -108,6 +115,16 @@ export const verifyEmail = async (
       confidence: CONFIDENCE_SMTP_OK,
       reason: role ? "smtp-verified role account" : "smtp-verified",
       status: role ? "risky" : "deliverable",
+    };
+  }
+
+  // A 4xx is "try later" (greylisting, rate limits), not "no such mailbox".
+  if (realCode !== undefined && realCode !== null && Math.floor(realCode / 100) === 4) {
+    return {
+      ...withMx,
+      confidence: CONFIDENCE_MX_ONLY,
+      reason: `smtp deferred (${realCode})`,
+      status: "unknown",
     };
   }
 

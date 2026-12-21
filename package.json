@@ -3,6 +3,7 @@
   "description": "In-house B2B enrichment — MX/SMTP/catch-all email verification, decision-maker email finding, and keyless public-profile enrichment (avatars, logos, social handles), so you don't pay PDL/Apollo/Clearbit per lookup.",
   "devDependencies": {
     "@absolutejs/changelog": "^0.9.1",
+    "@absolutejs/health": "0.7.0",
     "@types/bun": "latest",
     "typescript": "5.8.3"
   },
@@ -15,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./health": {
+      "types": "./dist/health.d.ts",
+      "default": "./dist/health.js"
     },
     "./profile": {
       "types": "./dist/profile.d.ts",
@@ -37,7 +42,7 @@
     "url": "https://github.com/absolutejs/enrich/issues"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts src/manifest.ts --outdir dist --root ./src --target=bun && bun build src/profile.ts --outdir dist --target=browser && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build src/index.ts src/health.ts src/manifest.ts --outdir dist --root ./src --target=bun && bun build src/profile.ts --outdir dist --target=browser && tsc --emitDeclarationOnly --project tsconfig.json && absolute-manifest emit",
     "release": "bun run build && bun publish",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
@@ -45,7 +50,7 @@
     "prepublishOnly": "bun run check:package"
   },
   "types": "./dist/index.d.ts",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "files": [
     "CHANGELOG.md",
     "LICENSE",
@@ -60,5 +65,13 @@
     "@absolutejs/manifest": "^0.10.0",
     "typebox": "^1.4.8",
     "tldts": "^7.4.13"
+  },
+  "peerDependencies": {
+    "@absolutejs/health": ">=0.6.0 <0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@absolutejs/health": {
+      "optional": true
+    }
   }
 }

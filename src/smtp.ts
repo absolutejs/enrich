@@ -1,4 +1,9 @@
 import { connect } from "node:net";
+import {
+  recordEnrichFailure,
+  recordEnrichProblem,
+  recordEnrichSuccess,
+} from "./healthLog";
 
 const SMTP_PORT = 25;
 const DEFAULT_STEP_TIMEOUT_MS = 8000;
@@ -42,12 +47,27 @@ export const probeMailbox = (
 
     let buffer = "";
     let settled = false;
+    let greeted = false;
+    let timedOut = false;
     const queue: Reply[] = [];
     let waiter: ((reply: Reply) => void) | null = null;
 
     const finish = (result: (number | null)[] | null) => {
       if (settled) return;
       settled = true;
+      /* Health: reaching a mail server at all is what this host controls
+       * (outbound port 25, its reputation). A server's later answers are its
+       * own, except refusing our MAIL FROM, which is how a blocklisted
+       * sender shows. */
+      if (!greeted) {
+        if (timedOut) recordEnrichProblem("smtp", "mail-servers", "timeout");
+        else
+          recordEnrichFailure(
+            "smtp",
+            "mail-servers",
+            new Error("SMTP connection failed before a greeting"),
+          );
+      }
       try {
         socket.destroy();
       } catch {
@@ -77,6 +97,7 @@ export const probeMailbox = (
         }
         const timer = setTimeout(() => {
           waiter = null;
+          timedOut = true;
           rej(new Error("smtp read timeout"));
         }, stepTimeout);
         waiter = (reply) => {
@@ -118,7 +139,11 @@ export const probeMailbox = (
     void (async () => {
       try {
         const greeting = await readReply();
-        if (greeting.code !== SMTP_GREETING) return finish(null);
+        greeted = true;
+        if (greeting.code !== SMTP_GREETING) {
+          recordEnrichProblem("smtp", "mail-servers", "rejected");
+          return finish(null);
+        }
 
         const ehlo = await command(`EHLO ${heloHost}`);
         if (replyClass(ehlo.code) !== SMTP_OK_CLASS) {
@@ -127,7 +152,11 @@ export const probeMailbox = (
         }
 
         const mailFrom = await command(`MAIL FROM:<${fromEmail}>`);
-        if (replyClass(mailFrom.code) !== SMTP_OK_CLASS) return finish(null);
+        if (replyClass(mailFrom.code) !== SMTP_OK_CLASS) {
+          recordEnrichProblem("smtp", "mail-servers", "rejected");
+          return finish(null);
+        }
+        recordEnrichSuccess("smtp", "mail-servers");
 
         // RCPT TO must be sequential on the one shared session — recurse instead
         // of an await-in-loop.
