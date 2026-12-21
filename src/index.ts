@@ -1,4 +1,5 @@
 export { bimiLogoUrl, parseBimiRecord } from "./bimi";
+export { DnsLookupError } from "./dns";
 export {
   isDisposableDomain,
   isFreeProvider,
